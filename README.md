@@ -83,3 +83,10 @@ public/res/
 ├── heads.mp4           # Coin flip animation (heads result)
 └── tails.mp4           # Coin flip animation (tails result)
 ```
+
+## Known Limitations
+- Only two coin flip animations, rendering a single animation takes 30 mins, having veriaty would be as simple as rendering n more, numbering them, and then selecting random number i between 1 and n and selecting smth like tails_i.mp4
+- For wide screens, coin dissapears behind ui bar, which looks odd. To move the coin up would require re-render, just takes time
+- Using sqlite and railway, meaning every deployment wipes prod db, obviously terrible for a web app, but fine for a demo
+- Slight pause for coin flip animation to load, works great locally, but prod is on a free railway deployment so its a bit slow
+- No email auth (no need for demo)
