@@ -1,8 +1,14 @@
 import { prisma } from '@/lib/db';
+import { getAuthPlayer } from '@/lib/auth';
 import { flip, MIN_BET, MAX_BET } from '@/lib/CoinFlipEngine';
 import type { CoinSide } from '@/lib/CoinFlipEngine';
 
 export async function POST(req: Request) {
+  const player = await getAuthPlayer();
+  if (!player) {
+    return Response.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
   let choice: CoinSide;
   let betAmount: number;
 
@@ -20,7 +26,6 @@ export async function POST(req: Request) {
   if (typeof betAmount !== 'number' || !Number.isFinite(betAmount)) {
     return Response.json({ error: 'Invalid bet amount' }, { status: 400 });
   }
-  // Normalize to 2 decimal places before range check to prevent sub-cent manipulation
   betAmount = round2(betAmount);
   if (betAmount < MIN_BET || betAmount > MAX_BET) {
     return Response.json(
@@ -31,9 +36,9 @@ export async function POST(req: Request) {
 
   try {
     const { flipResult, updatedPlayer } = await prisma.$transaction(async (tx) => {
-      const player = await tx.player.findUniqueOrThrow({ where: { id: 1 } });
+      const fresh = await tx.player.findUniqueOrThrow({ where: { id: player.id } });
 
-      if (player.cash < betAmount) {
+      if (fresh.cash < betAmount) {
         throw Object.assign(new Error('Insufficient funds'), { code: 'INSUFFICIENT_FUNDS' });
       }
 
@@ -41,15 +46,15 @@ export async function POST(req: Request) {
       const netChange = flipResult.payout - betAmount;
 
       const updatedPlayer = await tx.player.update({
-        where: { id: 1 },
+        where: { id: player.id },
         data: {
-          cash: round2(player.cash + netChange),
-          profit: round2(player.profit + netChange),
+          cash: round2(fresh.cash + netChange),
+          profit: round2(fresh.profit + netChange),
         },
       });
 
       await tx.gameSession.create({
-        data: { betAmount, winAmount: flipResult.payout, choice, result: flipResult.outcome, playerId: 1 },
+        data: { betAmount, winAmount: flipResult.payout, choice, result: flipResult.outcome, playerId: player.id },
       });
 
       return { flipResult, updatedPlayer };

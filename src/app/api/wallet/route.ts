@@ -1,9 +1,9 @@
-import { prisma } from '@/lib/db';
+import { getAuthPlayer } from '@/lib/auth';
 
 export async function GET() {
-  const player = await prisma.player.findUnique({ where: { id: 1 } });
+  const player = await getAuthPlayer();
   if (!player) {
-    return Response.json({ error: 'Player not found' }, { status: 404 });
+    return Response.json({ error: 'Unauthorized' }, { status: 401 });
   }
   return Response.json({ cash: player.cash, profit: player.profit });
 }

@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
-import { resetProgress } from '@/lib/actions';
+import { resetProgress, logout } from '@/lib/actions';
 import { MIN_BET, MAX_BET } from '@/lib/CoinFlipEngine';
 
 interface Props {
   cash: number;
   profit: number;
+  username: string;
 }
 
 interface FlipResult {
@@ -37,7 +38,7 @@ function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
-export default function GameClient({ cash, profit }: Props) {
+export default function GameClient({ cash, profit, username }: Props) {
   const [currentCash, setCurrentCash] = useState(cash);
   const [currentProfit, setCurrentProfit] = useState(profit);
 
@@ -228,10 +229,11 @@ export default function GameClient({ cash, profit }: Props) {
         }`}
       >
         <div className="menu-container">
-          <div className="flex flex-col items-center gap-3">
+          <div className="flex flex-col items-center gap-2">
             <h1 className="text-5xl font-bold text-white tracking-tight drop-shadow-lg">
               Coin Flip
             </h1>
+            <p className="text-zinc-500 text-sm tracking-widest uppercase">{username}</p>
           </div>
 
           <div className="flex flex-col items-center gap-3 w-full">
@@ -247,11 +249,18 @@ export default function GameClient({ cash, profit }: Props) {
             </div>
           </div>
 
-          <div className="flex flex-row justify-between items-center gap-8">
+          <div className="flex flex-row justify-between items-center gap-4">
+            <div className="silver-grad-border-wrapper rounded-md">
+              <form action={logout}>
+                <button type="submit" className="menu-button-secondary w-full text-sm px-3">
+                  Log Out
+                </button>
+              </form>
+            </div>
             <div className="silver-grad-border-wrapper rounded-md">
               <form action={resetProgress}>
-                <button type="submit" className="menu-button-secondary w-full text-base">
-                  Reset Progress
+                <button type="submit" className="menu-button-secondary w-full text-sm px-3">
+                  Reset
                 </button>
               </form>
             </div>
@@ -307,7 +316,7 @@ export default function GameClient({ cash, profit }: Props) {
           }`}
         >
           {history.length === 0 ? (
-            <p className="text-zinc-600 text-xs px-3 py-1">No flips yet</p>
+            <p className="flex justify-center text-zinc-200 text-xs px-3 py-1">No flips yet</p>
           ) : (
             history.slice(0, 10).map((entry) => {
               const won = entry.winAmount > 0;

@@ -1,7 +1,20 @@
-import { getOrCreatePlayer } from "@/lib/actions";
-import GameClient from "./GameClient";
+import { getSession } from '@/lib/auth';
+import GameClient from './GameClient';
+import LoginClient from './LoginClient';
 
 export default async function Home() {
-  const player = await getOrCreatePlayer();
-  return <GameClient cash={player.cash} profit={player.profit} />;
+  const session = await getSession();
+  const player = session?.user?.player;
+
+  if (!session || !player) {
+    return <LoginClient />;
+  }
+
+  return (
+    <GameClient
+      cash={player.cash}
+      profit={player.profit}
+      username={session.user.username}
+    />
+  );
 }

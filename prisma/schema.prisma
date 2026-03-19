@@ -12,11 +12,30 @@ datasource db {
   provider = "sqlite"
 }
 
+model User {
+  id        Int           @id @default(autoincrement())
+  username  String        @unique
+  password  String
+  createdAt DateTime      @default(now())
+  player    Player?
+  sessions  AuthSession[]
+}
+
+model AuthSession {
+  token     String   @id
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
 model Player {
   id        Int           @id @default(autoincrement())
   cash      Float         @default(10000)
   profit    Float         @default(0)
   updatedAt DateTime      @updatedAt
+  userId    Int?          @unique
+  user      User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
   sessions  GameSession[]
 }
 
