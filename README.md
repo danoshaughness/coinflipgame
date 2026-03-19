@@ -1,36 +1,85 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Coin Flip Game
 
-## Getting Started
+A full-stack coin flip gambling game built with Next.js, Prisma, and SQLite.
 
-First, run the development server:
+## Features
+
+- **User accounts** — sign up and log in with a username and password (sessions persist via a 30-day cookie)
+- **Coin flip gameplay** — bet between $0.10 and $1,000 on heads or tails; win 1.96× your stake
+- **Animated results** — full-screen video plays before the outcome is revealed
+- **Flip history** — last 10 flips shown in a collapsible panel
+- **Per-user wallet** — each account starts with $10,000; track your running profit/loss
+- **Reset progress** — wipe your balance and history back to the starting state
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Framework | Next.js 16 (App Router) |
+| Database | SQLite via `better-sqlite3` |
+| ORM | Prisma 7 |
+| Styling | Tailwind CSS v4 |
+| Auth | Custom — `crypto.scryptSync` password hashing, session tokens in DB |
+
+## Running Locally
+
+**Requirements:** Node.js 18+ and npm.
+
+### 1. Clone and install
+
+```bash
+git clone <your-repo-url>
+cd coinFlipGame
+npm install
+```
+
+### 2. Set up the database
+
+```bash
+npx prisma migrate dev
+npx prisma generate
+```
+
+This creates `dev.db` (SQLite) in the project root and generates the Prisma client.
+
+### 3. Start the dev server
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### 4. (Optional) Inspect the database
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npx prisma studio
+```
 
-## Learn More
+Opens a visual table browser at [http://localhost:5555](http://localhost:5555).
 
-To learn more about Next.js, take a look at the following resources:
+## Project Structure
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+src/
+├── app/
+│   ├── api/
+│   │   ├── flip/       # POST /api/flip — resolves a bet
+│   │   ├── history/    # GET  /api/history — last 10 flips
+│   │   └── wallet/     # GET  /api/wallet — current balance
+│   ├── GameClient.tsx  # Main game UI (client component)
+│   ├── LoginClient.tsx # Login / sign-up UI (client component)
+│   └── page.tsx        # Root page — session check, routes to Login or Game
+├── lib/
+│   ├── auth.ts         # Password hashing, session creation/lookup
+│   ├── actions.ts      # Server Actions: login, signup, logout, resetProgress
+│   ├── CoinFlipEngine.ts # Pure flip logic (deterministic, server-side only)
+│   ├── constants.ts    # Starting cash/profit values
+│   └── db.ts           # Prisma client singleton
+prisma/
+├── schema.prisma       # User, AuthSession, Player, GameSession models
+└── migrations/         # Migration history
+public/res/
+├── heads.mp4           # Coin flip animation (heads result)
+└── tails.mp4           # Coin flip animation (tails result)
+```
