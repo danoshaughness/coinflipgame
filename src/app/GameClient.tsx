@@ -12,6 +12,7 @@ interface Props {
 
 interface FlipResult {
   outcome: 'heads' | 'tails';
+  choice: 'heads' | 'tails';
   won: boolean;
   payout: number;
   betAmount: number;
@@ -19,8 +20,21 @@ interface FlipResult {
   newProfit: number;
 }
 
+interface HistoryEntry {
+  id: number;
+  betAmount: number;
+  winAmount: number;
+  choice: string;
+  result: string;
+  createdAt: string;
+}
+
 function fmt(n: number): string {
   return n % 1 === 0 ? n.toLocaleString() : n.toFixed(2);
+}
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
 }
 
 export default function GameClient({ cash, profit }: Props) {
@@ -30,7 +44,7 @@ export default function GameClient({ cash, profit }: Props) {
   const [menuHidden, setMenuHidden] = useState(false);
   const [gameShown, setGameShown] = useState(false);
 
-  const [stake, setStake] = useState<number | ''>('');
+  const [stake, setStake] = useState<string>('');
   const [stakeError, setStakeError] = useState<string | null>(null);
 
   const [flipping, setFlipping] = useState(false);
@@ -38,9 +52,22 @@ export default function GameClient({ cash, profit }: Props) {
   const [flipResult, setFlipResult] = useState<FlipResult | null>(null);
   const [showResult, setShowResult] = useState(false);
 
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
-  // Imperatively load + play the video whenever flipVideo changes
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const pendingHistoryRef = useRef<HistoryEntry | null>(null);
+
+  // Fetch history when the game view opens
+  useEffect(() => {
+    if (!gameShown) return;
+    fetch('/api/history')
+      .then((r) => r.json())
+      .then(setHistory)
+      .catch(console.error);
+  }, [gameShown]);
+
+  // Imperatively load + play the video when flipVideo is set
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
@@ -55,7 +82,19 @@ export default function GameClient({ cash, profit }: Props) {
     }
   }, [flipVideo]);
 
-  const stakeNum = stake === '' ? 0 : (stake as number);
+  const stakeNum = stake === '' ? 0 : parseFloat(stake) || 0;
+
+  const setQuickStake = (action: 'min' | 'half' | 'double' | 'max') => {
+    let next: number;
+    switch (action) {
+      case 'min':    next = MIN_BET; break;
+      case 'half':   next = Math.max(MIN_BET, round2(stakeNum / 2)); break;
+      case 'double': next = Math.min(MAX_BET, currentCash, round2(stakeNum * 2 || MIN_BET * 2)); break;
+      case 'max':    next = Math.min(MAX_BET, currentCash); break;
+    }
+    setStake(String(next));
+    setStakeError(null);
+  };
 
   const handleFlip = async (side: 'heads' | 'tails') => {
     if (flipping) return;
@@ -83,17 +122,26 @@ export default function GameClient({ cash, profit }: Props) {
         body: JSON.stringify({ choice: side, betAmount: stakeNum }),
       });
 
-      const data = await res.json();
+      const data: FlipResult = await res.json();
 
       if (!res.ok) {
-        setStakeError(data.error ?? 'Something went wrong');
+        setStakeError((data as unknown as { error: string }).error ?? 'Something went wrong');
         setFlipping(false);
         return;
       }
 
-      // Store result — don't reveal it yet
-      setFlipResult(data as FlipResult);
-      // Swap bg to video (triggers useEffect → play)
+      // Store the history entry to be added after the animation finishes
+      pendingHistoryRef.current = {
+        id: Date.now(),
+        betAmount: data.betAmount,
+        winAmount: data.payout,
+        choice: data.choice,
+        result: data.outcome,
+        createdAt: new Date().toISOString(),
+      };
+
+      // Store result — don't reveal yet. Swap bg to video (triggers useEffect → play).
+      setFlipResult(data);
       setFlipVideo(data.outcome);
     } catch {
       setStakeError('Network error, please try again');
@@ -105,6 +153,11 @@ export default function GameClient({ cash, profit }: Props) {
     if (flipResult) {
       setCurrentCash(flipResult.newBalance);
       setCurrentProfit(flipResult.newProfit);
+    }
+    if (pendingHistoryRef.current) {
+      const entry = pendingHistoryRef.current;
+      pendingHistoryRef.current = null;
+      setHistory((prev) => [entry, ...prev].slice(0, 10));
     }
     setShowResult(true);
     setFlipping(false);
@@ -226,9 +279,60 @@ export default function GameClient({ cash, profit }: Props) {
         </div>
       </div>
 
+      {/* History Panel — top right */}
+      <div
+        className={`absolute top-5 right-5 z-30 flex flex-col items-end gap-1 transition-all duration-500 ease-in-out ${
+          gameShown ? 'opacity-100 translate-x-0' : 'opacity-0 translate-x-6 pointer-events-none'
+        }`}
+      >
+        {/* Toggle button — always visible in game */}
+        <div className="silver-grad-border-wrapper rounded-md">
+          <button
+            onClick={() => setHistoryOpen((o) => !o)}
+            className="menu-button-secondary items-center gap-1.5 hover:bg-slate-800 tracking-widest transition-colors"
+          >
+            <span>Recent</span>
+            <span
+              className={`transition-transform duration-300 ${historyOpen ? 'rotate-180' : 'rotate-0'}`}
+            >
+              ▾
+            </span>
+          </button>
+        </div>
+
+        {/* Collapsible list */}
+        <div
+          className={`flex flex-col gap-1 overflow-hidden transition-all duration-300 ease-in-out w-full justify-center ${
+            historyOpen ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'
+          }`}
+        >
+          {history.length === 0 ? (
+            <p className="text-zinc-600 text-xs px-3 py-1">No flips yet</p>
+          ) : (
+            history.slice(0, 10).map((entry) => {
+              const won = entry.winAmount > 0;
+              const net = won ? round2(entry.winAmount - entry.betAmount) : entry.betAmount;
+              return (
+                <div
+                  key={entry.id}
+                  className={`flex items-center justify-between gap-4 px-3 py-1 rounded text-xs font-semibold ${
+                    won ? 'bg-green-950/80 text-green-300' : 'bg-red-950/80 text-red-300'
+                  }`}
+                >
+                  <span className="uppercase font-bold">{entry.result[0]}</span>
+                  <span>
+                    {won ? '+' : '-'}${fmt(net)}
+                  </span>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+
       {/* Notification Bar */}
       <div
-        className={`absolute bottom-0 left-0 right-0 z-20 flex justify-center pb-[72px] pointer-events-none transition-all duration-300 ease-out ${
+        className={`absolute bottom-0 left-0 right-0 z-20 flex justify-center pb-[76px] pointer-events-none transition-all duration-300 ease-out ${
           gameShown && stakeError
             ? 'opacity-100 translate-y-0'
             : 'opacity-0 translate-y-3'
@@ -253,8 +357,8 @@ export default function GameClient({ cash, profit }: Props) {
               <p className="text-white font-bold text-xl">${fmt(currentCash)}</p>
             </div>
 
-            {/* Heads / Tails */}
-            <div className="flex flex-row gap-6 flex-1 justify-center">
+            {/* Heads / Stake / Tails */}
+            <div className="flex flex-row gap-6 flex-1 justify-center items-center">
               <div className="gold-grad-border-wrapper rounded-md">
                 <button
                   onClick={() => handleFlip('heads')}
@@ -265,31 +369,71 @@ export default function GameClient({ cash, profit }: Props) {
                 </button>
               </div>
 
-              {/* Stake Input */}
-              <div className="flex flex-row items-center gap-2">
-                <label className="text-zinc-400 text-md font-bold tracking-widest uppercase">
-                  Stake
-                </label>
-                <div
-                  className={`rounded-md flex items-center px-3 py-2 gap-1 transition-colors duration-200 ${
-                    stakeError ? 'bg-slate-900 ring-1 ring-red-500' : 'bg-slate-900'
-                  }`}
-                >
-                  <span className="text-zinc-400 text-lg font-bold">$</span>
-                  <input
-                    type="number"
-                    min={MIN_BET}
-                    max={MAX_BET}
-                    step={0.01}
-                    placeholder="0.00"
-                    value={stake}
-                    disabled={flipping}
-                    onChange={(e) => {
-                      setStake(e.target.value === '' ? '' : Number(e.target.value));
-                      setStakeError(null);
-                    }}
-                    className="bg-transparent text-white font-bold text-lg w-16 text-center outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none disabled:opacity-50"
-                  />
+              {/* Stake section with quick-select */}
+              <div className="flex flex-col items-center gap-2">
+                {/* Quick-select buttons */}
+                <div className="flex flex-row justify-between w-full gap-1">
+                  {(
+                    [
+                      { label: 'Min', action: 'min' },
+                      { label: '½',   action: 'half' },
+                      { label: '×2',  action: 'double' },
+                      { label: 'Max', action: 'max' },
+                    ] as const
+                  ).map(({ label, action }) => (
+                    <button
+                      key={action}
+                      disabled={flipping}
+                      onClick={() => setQuickStake(action)}
+                      className="quick-select-button"
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Stake input */}
+                <div className="flex flex-row items-center gap-2">
+                  <label className="text-zinc-200 text-sm font-bold tracking-widest uppercase">
+                    Stake
+                  </label>
+                  <div
+                    className={`rounded-md flex items-center px-3 gap-1 transition-colors duration-200 ${
+                      stakeError ? 'bg-slate-900 ring-1 ring-red-500' : 'bg-slate-900'
+                    }`}
+                  >
+                    <span className="text-zinc-400 text-base font-bold">$</span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      placeholder="0.00"
+                      value={stake}
+                      disabled={flipping}
+                      onChange={(e) => {
+                        let v = e.target.value.replace(/[^0-9.]/g, '');
+                        // Only one decimal point
+                        const dotIdx = v.indexOf('.');
+                        if (dotIdx !== -1) {
+                          v = v.slice(0, dotIdx + 1) + v.slice(dotIdx + 1).replace(/\./g, '');
+                        }
+                        // Max 2 decimal places
+                        if (dotIdx !== -1 && v.length - dotIdx > 3) {
+                          v = v.slice(0, dotIdx + 3);
+                        }
+                        // No leading zeros before a digit (allow "0." but not "07")
+                        if (v.length > 1 && v[0] === '0' && v[1] !== '.') {
+                          v = v.replace(/^0+/, '') || '0';
+                        }
+                        // Ensure leading zero before decimal point (".4" → "0.4")
+                        if (v[0] === '.') {
+                          v = '0' + v;
+                        }
+                        setStake(v);
+                        setStakeError(null);
+                      }}
+                      className="bg-transparent text-white font-bold text-md w-16 text-center outline-none disabled:opacity-50"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -346,7 +490,7 @@ export default function GameClient({ cash, profit }: Props) {
                 }`}
               >
                 {flipResult.won
-                  ? `+$${fmt(flipResult.payout)}`
+                  ? `+$${fmt(round2(flipResult.payout - flipResult.betAmount))}`
                   : `-$${fmt(flipResult.betAmount)}`}
               </p>
 
@@ -356,12 +500,15 @@ export default function GameClient({ cash, profit }: Props) {
               </p>
 
               <p className="text-zinc-400 text-sm">
-                Balance:{' '}
+                New balance:{' '}
                 <span className="text-white font-semibold">${fmt(flipResult.newBalance)}</span>
               </p>
 
               <div className="gold-grad-border-wrapper rounded-md mt-2">
-                <button onClick={handleDismissResult} className="menu-button-cta px-10 py-2 text-base">
+                <button
+                  onClick={handleDismissResult}
+                  className="menu-button-cta px-10 py-2 text-base"
+                >
                   Continue
                 </button>
               </div>

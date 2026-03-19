@@ -17,7 +17,12 @@ export async function POST(req: Request) {
   if (choice !== 'heads' && choice !== 'tails') {
     return Response.json({ error: 'Choice must be "heads" or "tails"' }, { status: 400 });
   }
-  if (typeof betAmount !== 'number' || isNaN(betAmount) || betAmount < MIN_BET || betAmount > MAX_BET) {
+  if (typeof betAmount !== 'number' || !Number.isFinite(betAmount)) {
+    return Response.json({ error: 'Invalid bet amount' }, { status: 400 });
+  }
+  // Normalize to 2 decimal places before range check to prevent sub-cent manipulation
+  betAmount = round2(betAmount);
+  if (betAmount < MIN_BET || betAmount > MAX_BET) {
     return Response.json(
       { error: `Bet must be between $${MIN_BET.toFixed(2)} and $${MAX_BET.toFixed(2)}` },
       { status: 400 },
@@ -52,6 +57,7 @@ export async function POST(req: Request) {
 
     return Response.json({
       outcome: flipResult.outcome,
+      choice,
       won: flipResult.won,
       payout: flipResult.payout,
       betAmount,

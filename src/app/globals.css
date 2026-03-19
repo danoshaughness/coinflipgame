@@ -38,9 +38,13 @@ body {
 }
 
 .menu-button-cta {
-  @apply bg-slate-900 text-white shadow-md px-4 py-2 rounded-md;
+  @apply bg-slate-900 text-white text-base shadow-md px-4 py-2 rounded-md hover:bg-slate-800 transition-colors;
 }
 
 .menu-button-secondary {
-  @apply bg-slate-950 text-white shadow-md px-4 py-2 rounded-md;
+  @apply bg-slate-950 text-white text-base shadow-md px-4 py-2 rounded-md hover:bg-slate-800 transition-colors;
+}
+
+.quick-select-button {
+  @apply text-xs px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-zinc-300 rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed;
 }
