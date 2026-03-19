@@ -28,7 +28,7 @@ A full-stack coin flip gambling game built with Next.js, Prisma, and SQLite.
 ### 1. Clone and install
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/danoshaughness/coinflipgame
 cd coinFlipGame
 npm install
 ```
@@ -56,7 +56,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 npx prisma studio
 ```
 
-Opens a visual table browser at [http://localhost:5555](http://localhost:5555).
+Opens a visual table browser (port is printed in the terminal output).
 
 ## Project Structure
 
