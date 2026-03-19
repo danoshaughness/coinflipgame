@@ -13,8 +13,20 @@ datasource db {
 }
 
 model Player {
+  id        Int           @id @default(autoincrement())
+  cash      Float         @default(10000)
+  profit    Float         @default(0)
+  updatedAt DateTime      @updatedAt
+  sessions  GameSession[]
+}
+
+model GameSession {
   id        Int      @id @default(autoincrement())
-  cash      Int      @default(1000)
-  profit    Int      @default(0)
-  updatedAt DateTime @updatedAt
+  betAmount Float
+  winAmount Float
+  choice    String
+  result    String
+  createdAt DateTime @default(now())
+  player    Player   @relation(fields: [playerId], references: [id])
+  playerId  Int
 }
