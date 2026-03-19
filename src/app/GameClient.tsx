@@ -50,6 +50,7 @@ export default function GameClient({ cash, profit, username }: Props) {
 
   const [flipping, setFlipping] = useState(false);
   const [flipVideo, setFlipVideo] = useState<'heads' | 'tails' | null>(null);
+  const [videoReady, setVideoReady] = useState(false);
   const [flipResult, setFlipResult] = useState<FlipResult | null>(null);
   const [showResult, setShowResult] = useState(false);
 
@@ -80,6 +81,7 @@ export default function GameClient({ cash, profit, username }: Props) {
       video.pause();
       video.removeAttribute('src');
       video.load();
+      setVideoReady(false);
     }
   }, [flipVideo]);
 
@@ -191,7 +193,7 @@ export default function GameClient({ cash, profit, username }: Props) {
         src="/res/bg.png"
         alt=""
         fill
-        className={`object-cover transition-opacity duration-700 ${flipVideo ? 'opacity-0' : 'opacity-100'}`}
+        className={`object-cover transition-opacity duration-700 ${videoReady ? 'opacity-0' : 'opacity-100'}`}
         priority
       />
 
@@ -199,10 +201,11 @@ export default function GameClient({ cash, profit, username }: Props) {
       <video
         ref={videoRef}
         className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
-          flipVideo ? 'opacity-100' : 'opacity-0'
+          videoReady ? 'opacity-100' : 'opacity-0'
         }`}
         muted
         playsInline
+        onCanPlay={() => setVideoReady(true)}
         onEnded={handleVideoEnded}
       />
 
